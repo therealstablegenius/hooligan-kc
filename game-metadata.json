@@ -39,11 +39,11 @@
     "isolated autoload namespace"
   ],
   "verification": {
-    "recorded": "Source inspection only; Godot import and smoke tests not executed.",
+    "recorded": "GitHub Actions Godot 4.3 import and 13-level smoke scene passed (run 52460235719).",
     "outstanding": [
-      "Godot import",
-      "smoke scene and manual campaign testing",
-      "web export and player controls"
+      "release-mode web export",
+      "browser engine startup",
+      "manual 13-level campaign and physical device tests"
     ]
   },
   "source": {

@@ -48,3 +48,7 @@ Original Blueback Gaming / Howard Rice Media 18+ Godot 4 arcade-stealth crime th
 Godot 4.3 project import, thirteen distinct campaign-objective smoke checks, release-mode Web export, and headless Chromium WebGL startup all passed.
 
 [GitHub Actions validation evidence](https://github.com/therealstablegenius/hooligan-kc/actions/runs/52460851251). Tested browser preview only; no public deployment has been verified. Remaining: manual full campaign playthrough; visual quality and performance across devices; physical keyboard/mouse and mobile compatibility; production assets and narration.
+
+
+## Cinematic audio reserve (2026-12-29)
+On branch `reserve/cinematic-audio-20261229`: all 13 campaign chapters have runtime device text-to-speech with matching captions, pause/stop/replay and mute/volume controls. Device voice availability varies; these are not recorded cast performances. The source of record for recorded music remains the original Sound workflow; soundtrack transfer is pending. No shared-site publishing is included in this branch.

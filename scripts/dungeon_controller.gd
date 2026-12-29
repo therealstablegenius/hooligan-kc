@@ -52,6 +52,7 @@ func _ready() -> void:
 	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	message.add_theme_font_size_override("font_size", 20)
 	column.add_child(message)
+	HkAudio.say(message.text.replace("\n", " "), true)
 	var retry := Button.new()
 	retry.text = "RETURN TO TITLE"
 	retry.custom_minimum_size.y = 54

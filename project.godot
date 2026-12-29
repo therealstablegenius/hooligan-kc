@@ -8,6 +8,10 @@ config/features=PackedStringArray("4.2", "GL Compatibility")
 
 [autoload]
 HkGameState="*res://scripts/hk_game_state.gd"
+HkAudio="*res://scripts/hk_audio.gd"
+
+[audio]
+general/text_to_speech=true
 
 [display]
 window/size/viewport_width=1280

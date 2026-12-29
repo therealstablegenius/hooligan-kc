@@ -1,0 +1,106 @@
+name: Hooligan KC reserve audio gate
+on:
+  push:
+    branches: ['reserve/cinematic-audio-20261229']
+permissions:
+  contents: read
+concurrency:
+  group: hooligan-audio-reserve
+  cancel-in-progress: false
+jobs:
+  validate-and-export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned Godot 4.3 and web release template
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://github.com/godotengine/godot/releases/download/4.3-stable
+          mkdir -p "$RUNNER_TEMP/godot" "$HOME/.local/share/godot/export_templates/4.3.stable"
+          curl --fail --location --retry 3 -o "$RUNNER_TEMP/godot/godot.zip" "$base/Godot_v4.3-stable_linux.x86_64.zip"
+          unzip -q "$RUNNER_TEMP/godot/godot.zip" -d "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/Godot_v4.3-stable_linux.x86_64"
+          echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
+          curl --fail --location --retry 3 -o "$RUNNER_TEMP/templates.tpz" "$base/Godot_v4.3-stable_export_templates.tpz"
+          unzip -j "$RUNNER_TEMP/templates.tpz" 'templates/web_nothreads_release.zip' -d "$HOME/.local/share/godot/export_templates/4.3.stable"
+      - name: Import and run thirteen-level logic gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 180 Godot_v4.3-stable_linux.x86_64 --headless --editor --path . --import 2>&1 | tee godot-import.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' godot-import.log; then exit 1; fi
+          timeout 120 Godot_v4.3-stable_linux.x86_64 --headless --path . res://tests/hk_smoke.tscn 2>&1 | tee godot-smoke.log
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL:' godot-smoke.log; then exit 1; fi
+          grep -F 'Hooligan KC smoke failures: 0' godot-smoke.log
+      - name: Export isolated release-mode web candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p site
+          timeout 240 Godot_v4.3-stable_linux.x86_64 --headless --path . --export-release Web site/index.html 2>&1 | tee godot-export.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Export failed' godot-export.log; then exit 1; fi
+          test -s site/index.html
+          test -s site/index.wasm
+          test -s site/index.pck
+          touch site/.nojekyll
+          cp game-metadata.json site/game-metadata.json
+      - name: Install browser validation dependency
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: Actual WebGL startup smoke
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory site > http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { chromium } from 'playwright';
+          const browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          try {
+            const page=await browser.newPage({viewport:{width:1280,height:720}});
+            const errors=[];
+            page.on('pageerror',e=>errors.push(e.message));
+            const res=await page.goto('http://127.0.0.1:8765/',{waitUntil:'load',timeout:60000});
+            assert.equal(res.status(),200);
+            await page.waitForFunction(()=>{
+              const c=document.querySelector('canvas');
+              const s=document.getElementById('status');
+              return c && c.width>0 && c.height>0 && (!s || s.hidden || getComputedStyle(s).display==='none');
+            },{},{timeout:120000});
+            await page.waitForTimeout(1200);
+            await page.locator('canvas').focus();
+            await page.keyboard.press('Enter');
+            await page.waitForTimeout(1000);
+            await page.keyboard.press('n');
+            await page.keyboard.press('m');
+            await page.keyboard.press('r');
+            await page.waitForTimeout(600);
+            assert.deepEqual(errors,[]);
+            await page.screenshot({path:'hooligan-web-startup.png'});
+            console.log('Release-mode web engine loaded its canvas without page errors.');
+          } finally { await browser.close(); }
+          NODE
+      - name: Save validation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hooligan-preview-validation
+          path: |
+            godot-import.log
+            godot-smoke.log
+            godot-export.log
+            hooligan-web-startup.png
+          if-no-files-found: warn
+      - name: Upload validated web preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: hooligan-audio-reserve-web
+          path: site

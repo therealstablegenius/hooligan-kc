@@ -15,8 +15,13 @@ var overlay: ColorRect
 var heading: Label
 var detail: Label
 var launch: Button
+var caption_label: Label
+var narration_button: Button
+var sound_button: Button
+var _last_story_notice: String = ""
 
 func _ready() -> void:
+	HkAudio.reset_scene()
 	HkGameState.reset_run()
 	if HkGameState.level_index == 0:
 		_make_environment()
@@ -200,6 +205,20 @@ func _make_ui() -> void:
 	hud.add_theme_constant_override("shadow_offset_x", 2)
 	hud.add_theme_constant_override("shadow_offset_y", 2)
 	ui.add_child(hud)
+	caption_label = Label.new()
+	ui.add_child(caption_label)
+	caption_label.anchor_left = 0.1
+	caption_label.anchor_right = 0.9
+	caption_label.anchor_top = 0.84
+	caption_label.anchor_bottom = 0.98
+	caption_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	caption_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	caption_label.add_theme_font_size_override("font_size", 24)
+	caption_label.add_theme_color_override("font_shadow_color", Color.BLACK)
+	caption_label.add_theme_constant_override("shadow_offset_x", 2)
+	caption_label.add_theme_constant_override("shadow_offset_y", 2)
+	HkAudio.caption_changed.connect(_caption_changed)
 	overlay = ColorRect.new()
 	overlay.color = Color(0.025, 0.035, 0.055, 0.94)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -219,7 +238,7 @@ func _make_ui() -> void:
 	heading.modulate = Color(0.96, 0.75, 0.49)
 	column.add_child(heading)
 	detail = Label.new()
-	detail.text = "LEVEL %02d / %02d\n%s\n\n18+ fictional crime, threat and non-graphic loss.\nWASD move • Mouse camera • Shift sprint • Alt dash\nSpace jump • E interact • Escape releases mouse" % [HkGameState.level_index + 1, HkGameState.level_count(), HkGameState.current_level()["brief"]]
+	detail.text = "LEVEL %02d / %02d\n%s\n\n18+ fictional crime, threat and non-graphic loss.\nWASD move • Mouse camera • Shift sprint • Alt dash\nSpace jump • E interact • Escape releases mouse\nN narration • M sound • R replay narration" % [HkGameState.level_index + 1, HkGameState.level_count(), HkGameState.current_level()["brief"]]
 	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	detail.add_theme_font_size_override("font_size", 19)
 	column.add_child(detail)
@@ -228,6 +247,34 @@ func _make_ui() -> void:
 	launch.custom_minimum_size = Vector2(0, 56)
 	launch.pressed.connect(_launch_pressed)
 	column.add_child(launch)
+	var audio_controls := HBoxContainer.new()
+	audio_controls.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_child(audio_controls)
+	narration_button = Button.new()
+	narration_button.pressed.connect(func(): HkAudio.set_narration(not HkAudio.narration_on))
+	audio_controls.add_child(narration_button)
+	sound_button = Button.new()
+	sound_button.pressed.connect(func(): HkAudio.set_sound(not HkAudio.sound_on))
+	audio_controls.add_child(sound_button)
+	var volume_slider := HSlider.new()
+	volume_slider.custom_minimum_size.x = 130.0
+	volume_slider.min_value = 0.0
+	volume_slider.max_value = 1.0
+	volume_slider.step = 0.05
+	volume_slider.value = HkAudio.volume
+	volume_slider.tooltip_text = "Audio volume"
+	volume_slider.value_changed.connect(HkAudio.set_volume)
+	audio_controls.add_child(volume_slider)
+	HkAudio.settings_changed.connect(_refresh_audio_buttons)
+	_refresh_audio_buttons()
+	launch.grab_focus()
+
+func _caption_changed(text: String) -> void:
+	caption_label.text = text
+
+func _refresh_audio_buttons() -> void:
+	narration_button.text = "Narration on" if HkAudio.narration_on else "Narration off"
+	sound_button.text = "Sound on" if HkAudio.sound_on else "Sound off"
 
 func _launch_pressed() -> void:
 	if HkGameState.phase == "complete":
@@ -238,6 +285,7 @@ func _launch_pressed() -> void:
 		return
 	overlay.hide()
 	HkGameState.start_run()
+	HkAudio.begin_level(HkGameState.level_index)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _process(_delta: float) -> void:
@@ -248,6 +296,9 @@ func _process(_delta: float) -> void:
 		HkGameState.objective_progress, HkGameState.objective_goal, HkGameState.carried_cash, HkGameState.hidden_cash,
 		int(HkGameState.heat), int(HkGameState.family_suspicion), int(HkGameState.stamina),
 		int(HkGameState.time_left), HkGameState.notices]
+	if HkGameState.objective_mode == "dialogue" and (HkGameState.notices.begins_with("Denise:") or HkGameState.notices.begins_with("Malcolm:") or HkGameState.notices.begins_with("Aunt Nia:")) and HkGameState.notices != _last_story_notice:
+		_last_story_notice = HkGameState.notices
+		HkAudio.say(_last_story_notice)
 	if HkGameState.phase in ["complete", "failed"] and not overlay.visible:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		var complete := HkGameState.phase == "complete"
@@ -255,10 +306,23 @@ func _process(_delta: float) -> void:
 		if complete and HkGameState.level_index == HkGameState.level_count() - 1:
 			heading.text = "THE END"
 		detail.text = HkGameState.level_result
+		HkAudio.say(HkGameState.level_result if not HkGameState.level_result.is_empty() else heading.text)
 		launch.text = ("NEW CAMPAIGN" if HkGameState.level_index == HkGameState.level_count() - 1 else "NEXT LEVEL") if complete else "RETRY LEVEL"
 		overlay.show()
+		launch.grab_focus()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		var k := event.physical_keycode
+		if k == KEY_N:
+			HkAudio.set_narration(not HkAudio.narration_on)
+			return
+		if k == KEY_M:
+			HkAudio.set_sound(not HkAudio.sound_on)
+			return
+		if k == KEY_R:
+			HkAudio.replay()
+			return
 	if not HkGameState.is_active():
 		return
 	if event.is_action_pressed("ui_cancel"):

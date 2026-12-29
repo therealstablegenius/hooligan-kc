@@ -50,6 +50,7 @@ func _ready() -> void:
 		var scene: Resource = load("res://scenes/%s.tscn" % path)
 		_check(scene is PackedScene, "loads " + path)
 	_test_campaign()
+	_test_narration()
 	HkGameState.set_test_routing(true)
 	print("Hooligan KC smoke failures: %d" % failures)
 	get_tree().quit(0 if failures == 0 else 1)
@@ -94,5 +95,25 @@ func _test_campaign() -> void:
 	HkGameState.start_run()
 	HkGameState._process(100.0)
 	_check(HkGameState.phase == "failed", "race times out safely")
+	HkGameState.level_index = 0
+	HkGameState.reset_run()
+
+
+func _test_narration() -> void:
+	_check(HkAudio.STORY.size() == HkGameState.level_count(), "one authored narration per level")
+	var lines := {}
+	HkAudio.set_sound(false)
+	for i in range(HkGameState.level_count()):
+		HkGameState.level_index = i
+		HkGameState.reset_run()
+		HkAudio.begin_level(i)
+		_check(HkAudio.caption.contains(String(HkGameState.current_level()["brief"])), "caption covers level objective " + str(i + 1))
+		_check(not lines.has(HkAudio.caption), "unique narration " + str(i + 1))
+		lines[HkAudio.caption] = true
+	HkAudio.set_narration(false)
+	HkAudio.say("Caption only test")
+	_check(HkAudio.caption == "Caption only test", "captions remain available when narration and sound are muted")
+	HkAudio.reset_scene()
+	_check(HkAudio.caption.is_empty() and HkAudio.last_spoken.is_empty(), "new scene stops stale narration")
 	HkGameState.level_index = 0
 	HkGameState.reset_run()

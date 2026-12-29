@@ -313,7 +313,7 @@ func _process(_delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		var k := event.physical_keycode
+		var k: int = (event as InputEventKey).physical_keycode
 		if k == KEY_N:
 			HkAudio.set_narration(not HkAudio.narration_on)
 			return

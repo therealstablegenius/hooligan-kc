@@ -55,6 +55,7 @@ func _register_inputs() -> void:
 			InputMap.action_add_event(action, key)
 
 func reset_run() -> void:
+	_vox_stop()
 	carried_cash = 0
 	banked_this_run = 0
 	heat = 0.0
@@ -80,6 +81,8 @@ func start_run() -> void:
 	if phase != "menu":
 		return
 	phase = "run"
+	_vox_start()
+	_vox_line("Chapter %d. %s" % [level_index + 1, current_level()["brief"]])
 	state_changed.emit()
 
 func is_active() -> bool:
@@ -98,6 +101,7 @@ func _process(delta: float) -> void:
 	if objective_mode == "race" and time_left <= 0.0:
 		phase = "failed"
 		level_result = "The clock beat the crew. Retry the course."
+		_vox_line(level_result)
 		state_changed.emit()
 		return
 	if time_left <= 0.0:
@@ -163,6 +167,8 @@ func activate_marker(id: int, squad_ready: bool = true) -> bool:
 					"Aunt Nia: Loyalty also means telling the truth."
 				]
 				notices = lines[id]
+				if objective_progress < objective_goal:
+					_vox_line(notices)
 		"choice":
 			var labels: Array[String] = ["Family first", "Crew loyalty", "Personal freedom"]
 			campaign_choice = labels[id]
@@ -197,6 +203,7 @@ func _finish_level(result: String) -> void:
 	phase = "complete"
 	level_result = result
 	notices = result
+	_vox_line(result)
 	state_changed.emit()
 
 func advance_level() -> void:
@@ -231,6 +238,8 @@ func trigger_capture(reason: String = "dealer") -> void:
 	phase = "captured"
 	capture_reason = "police" if reason == "police" else "dealer"
 	carried_cash = 0
+	_vox_stop()
+	_vox_line("The crew has been captured. Follow the next scene.")
 	if capture_reason == "dealer":
 		selected_machine = MACHINES[_rng.randi_range(0, MACHINES.size() - 1)]
 	state_changed.emit()
@@ -245,6 +254,7 @@ func _route_capture(reason: String) -> void:
 		push_error("Hooligan KC capture scene failed: %s" % result)
 
 func retry() -> void:
+	_vox_stop()
 	var result := get_tree().change_scene_to_file(MAIN_SCENE)
 	if result != OK:
 		push_error("Failed to load Hooligan KC main scene")
@@ -259,3 +269,23 @@ func clear_campaign_for_test() -> void:
 		hidden_cash = 0
 		level_index = 0
 		campaign_choice = ""
+
+# Web title shell hosts the exact same Ezmerelda/Ziggy engine used by Misfits.
+# Native builds and older shells retain all captions without requiring any service.
+func _vox_start() -> void:
+	if OS.has_feature("web"):
+		var vox = JavaScriptBridge.get_interface("BluebackVox")
+		if vox != null:
+			vox.start("Hooligan KC")
+
+func _vox_line(line: String) -> void:
+	if OS.has_feature("web"):
+		var vox = JavaScriptBridge.get_interface("BluebackVox")
+		if vox != null:
+			vox.narrate(line)
+
+func _vox_stop() -> void:
+	if OS.has_feature("web"):
+		var vox = JavaScriptBridge.get_interface("BluebackVox")
+		if vox != null:
+			vox.stop()

@@ -42,3 +42,9 @@ Original Blueback Gaming / Howard Rice Media 18+ Godot 4 arcade-stealth crime th
 - Campaign: 13 sequences
 - Topics: blueback-gaming, howard-rice-media, godot, godot4, gdscript, 3d-game, stealth-game, kansas-city, original-game
 - Source provenance and verification status: `game-metadata.json`.
+
+## Latest release validation
+
+Godot 4.3 project import, thirteen distinct campaign-objective smoke checks, release-mode Web export, and headless Chromium WebGL startup all passed.
+
+[GitHub Actions validation evidence](https://github.com/therealstablegenius/hooligan-kc/actions/runs/52460851251). Tested browser preview only; no public deployment has been verified. Remaining: manual full campaign playthrough; visual quality and performance across devices; physical keyboard/mouse and mobile compatibility; production assets and narration.
